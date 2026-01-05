@@ -97,9 +97,31 @@ func (s ParcelService) Delete(number int) error {
 }
 
 func main() {
-	// настройте подключение к БД
+	db, err := sql.Open("sqlite", "tracker.db")
+	if err != nil {
+		fmt.Println("error connecting to the database:", err)
+		return
+	}
+	defer db.Close()
 
-	store := // создайте объект ParcelStore функцией NewParcelStore
+	var tableExists int
+	err = db.QueryRow(`
+		SELECT COUNT(*) 
+		FROM sqlite_master
+		WHERE type = 'table' AND name = 'parcel'
+	`).Scan(&tableExists)
+
+	if err != nil {
+		fmt.Println("error checking the database structure:", err)
+		return
+	}
+
+	if tableExists == 0 {
+		fmt.Println("the parcel table was not found")
+		return 
+	}
+
+	store := NewParcelStore(db)
 	service := NewParcelService(store)
 
 	// регистрация посылки
