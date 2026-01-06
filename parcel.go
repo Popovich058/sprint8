@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -112,63 +113,49 @@ func (s ParcelStore) SetStatus(number int, status string) error {
 	return nil
 }
 
-func (s ParcelStore) SetAddress(number int, address string) error {
-	p, err := s.Get(number)
-	if err != nil {
-		return err
-	}
-
-	if p.Status != ParcelStatusRegistered {
-		return fmt.Errorf("the address can only be changed for packages with the status '%s'", ParcelStatusRegistered)
-	}
-
-	query := `
+func (s *ParcelStore) SetAddress(number int, address string) error {
+	result, err := s.db.Exec(`
 		UPDATE parcel
 		SET address = ?
-		WHERE number = ?
-	`
-	result, err := s.db.Exec(query, address, number)
-	if err != nil {
-		return fmt.Errorf("error when updating the parcel address %d: %w", number, err)
-	}
+		WHERE number = ? AND status = 'registered'
+	`, address, number)
 
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("failed to determine the number of modified rows: %w", err)
-	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("package with %d number not found", number)
-	}
-
-	return nil
-}
-
-func (s ParcelStore) Delete(number int) error {
-	p, err := s.Get(number)
 	if err != nil {
 		return err
 	}
 
-	if p.Status != ParcelStatusRegistered {
-		return fmt.Errorf("you can only delete parcels with the status %s", ParcelStatusRegistered)
-	}
-
-	query := `
-		DELETE FROM parcel
-		WHERE number = ?
-	`
-	result, err := s.db.Exec(query, number)
-	if err != nil {
-		return fmt.Errorf("error when deleting package %d: %w", number, err)
-	}
-
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("could not determine the number of deleted rows: %w", err)
+		return err
 	}
+
 	if rowsAffected == 0 {
-		return fmt.Errorf("package with %d number not found", number)
+		return errors.New("the package was not found or is not in the status 'registered'")
 	}
 
 	return nil
 }
+
+
+func (s *ParcelStore) Delete(number int) error {
+	result, err := s.db.Exec(`
+		DELETE FROM parcel
+		WHERE number = ? AND status = 'registered'
+	`, number)
+
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return errors.New("the package was not found or is not in the status 'registered'")
+	}
+
+	return nil
+}
+

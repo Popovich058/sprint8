@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/assert"
 
 	_ "modernc.org/sqlite"
 )
@@ -33,7 +33,7 @@ func getTestParcel() Parcel {
 func TestAddGetDelete(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db")
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	defer db.Close()
 
 	store := NewParcelStore(db)
@@ -41,30 +41,33 @@ func TestAddGetDelete(t *testing.T) {
 
 	// add
 	id, err := store.Add(parcel)
-	require.NoError(t, err)
-	require.Greater(t, id, 0)
+	assert.NoError(t, err)
+	assert.Greater(t, id, 0)
 
-	// get
+	// get 
 	retrievedParcel, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, parcel.Client, retrievedParcel.Client)
-	require.Equal(t, parcel.Status, retrievedParcel.Status)
-	require.Equal(t, parcel.Address, retrievedParcel.Address)
+	assert.NoError(t, err, "error when receiving a parcel")
+
+	// check all fields
+	assert.Equal(t, parcel.Client, retrievedParcel.Client, "the Client field does not match")
+	assert.Equal(t, parcel.Status, retrievedParcel.Status, "the Status field does not match")
+	assert.Equal(t, parcel.Address, retrievedParcel.Address, "the Address field does not match")
+	assert.Equal(t, parcel.CreatedAt, retrievedParcel.CreatedAt, "the createdAt field does not match")
+	assert.Equal(t, id, retrievedParcel.Number, "the Number (ID) field does not match")
 
 	// delete
 	err = store.Delete(id)
-	require.NoError(t, err)
+	assert.NoError(t, err, "error when deleting a parcel")
 
 	// check delete
 	_, err = store.Get(id)
-	require.Error(t, err) 
+	assert.Error(t, err, "the package should be deleted, but it is found in the database")
 }
-
 // TestSetAddress проверяет обновление адреса
 func TestSetAddress(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db")
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	defer db.Close()
 
 	store := NewParcelStore(db)
@@ -72,25 +75,25 @@ func TestSetAddress(t *testing.T) {
 
 	// add
 	id, err := store.Add(parcel)
-	require.NoError(t, err)
-	require.Greater(t, id, 0)
+	assert.NoError(t, err)
+	assert.Greater(t, id, 0)
 
 	// set address
 	newAddress := "new test address"
 	err = store.SetAddress(id, newAddress)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
 	// check
 	updatedParcel, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, newAddress, updatedParcel.Address)
+	assert.NoError(t, err)
+	assert.Equal(t, newAddress, updatedParcel.Address)
 }
 
 // TestSetStatus проверяет обновление статуса
 func TestSetStatus(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db")
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	defer db.Close()
 
 	store := NewParcelStore(db)
@@ -98,25 +101,25 @@ func TestSetStatus(t *testing.T) {
 
 	// add
 	id, err := store.Add(parcel)
-	require.NoError(t, err)
-	require.Greater(t, id, 0)
+	assert.NoError(t, err)
+	assert.Greater(t, id, 0)
 
 	// set status
 	newStatus := ParcelStatusSent
 	err = store.SetStatus(id, newStatus)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
 	// check
 	updatedParcel, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, newStatus, updatedParcel.Status)
+	assert.NoError(t, err)
+	assert.Equal(t, newStatus, updatedParcel.Status)
 }
 
 // TestGetByClient проверяет получение посылок по идентификатору клиента
 func TestGetByClient(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db")
-	require.NoError(t, err)
+	assert.NoError(t, err)
 	defer db.Close()
 
 	store := NewParcelStore(db)
@@ -135,8 +138,8 @@ func TestGetByClient(t *testing.T) {
 	// add
 	for _, parcel := range parcels {
 		id, err := store.Add(parcel)
-		require.NoError(t, err)
-		require.Greater(t, id, 0)
+		assert.NoError(t, err)
+		assert.Greater(t, id, 0)
 
 		parcel.Number = id
 		parcelMap[id] = parcel
@@ -144,15 +147,15 @@ func TestGetByClient(t *testing.T) {
 
 	// get by client
 	storedParcels, err := store.GetByClient(client)
-	require.NoError(t, err)
-	require.Len(t, storedParcels, len(parcels))
+	assert.NoError(t, err)
+	assert.Len(t, storedParcels, len(parcels))
 
 	// check
 	for _, p := range storedParcels {
 		expected, ok := parcelMap[p.Number]
-		require.True(t, ok)
-		require.Equal(t, expected.Client, p.Client)
-		require.Equal(t, expected.Status, p.Status)
-		require.Equal(t, expected.Address, p.Address)
+		assert.True(t, ok)
+		assert.Equal(t, expected.Client, p.Client)
+		assert.Equal(t, expected.Status, p.Status)
+		assert.Equal(t, expected.Address, p.Address)
 	}
 }
