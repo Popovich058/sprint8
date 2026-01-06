@@ -96,10 +96,52 @@ func (s ParcelService) Delete(number int) error {
 	return s.store.Delete(number)
 }
 
+//Если я правильно понял вашу поправку: "ок - но лучше тогда уже смотреть в сторону миграций или СREATE IF NOT EXISTS"
+//Или если таблицы нет, то вынести создание таблицы в отдельную функцию?
 func main() {
-	// настройте подключение к БД
+	db, err := sql.Open("sqlite", "tracker.db")
+	if err != nil {
+		fmt.Println("error connecting to the database:", err)
+		return
+	}
+	defer db.Close()
 
-	store := // создайте объект ParcelStore функцией NewParcelStore
+	// Проверяем, существует ли таблица
+	var tableExists int
+	err = db.QueryRow(`
+		SELECT COUNT(*)
+		FROM sqlite_master
+		WHERE type = 'table' AND name = 'parcel'
+	`).Scan(&tableExists)
+
+	if err != nil {
+		fmt.Println("error checking the database structure:", err)
+		return
+	}
+
+	// Если таблицы нет — создаём её
+	if tableExists == 0 {
+		fmt.Println("the parcel table was not found, creating...")
+		createTableQuery := `
+			CREATE TABLE IF NOT EXISTS parcel (
+				number INTEGER PRIMARY KEY AUTOINCREMENT,
+				client INTEGER NOT NULL,
+				status TEXT NOT NULL,
+				address TEXT NOT NULL,
+				created_at TEXT NOT NULL
+			)
+		`
+		_, err = db.Exec(createTableQuery)
+		if err != nil {
+			fmt.Println("error creating the parcel table:", err)
+			return
+		}
+		fmt.Println("parcel table created successfully")
+	} else {
+		fmt.Println("parcel table already exists")
+	}
+
+	store := NewParcelStore(db)
 	service := NewParcelService(store)
 
 	// регистрация посылки
